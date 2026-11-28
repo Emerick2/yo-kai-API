@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Éditeur de noms Yo-kai</title>
+<style>
+:root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#202534;background:#f3f5f9}
+*{box-sizing:border-box}body{margin:0}header{background:#202b45;color:white;padding:22px 28px}
+header h1{margin:0 0 6px;font-size:1.45rem}header p{margin:0;color:#cbd5e8}
+main{max-width:1180px;margin:22px auto;padding:0 18px;display:grid;grid-template-columns:310px 1fr;gap:18px}
+body.verrouille main{display:none}
+.panel{background:white;border:1px solid #e1e6ef;border-radius:14px;box-shadow:0 4px 18px #1d2a4410}
+.sidebar{padding:16px;min-height:70vh}.content{padding:22px}
+button{border:0;border-radius:9px;padding:10px 13px;background:#3158a5;color:white;font-weight:600;cursor:pointer;font:inherit;font-weight:600}
+button.secondary{background:#edf1f8;color:#263653}
+button.warning{background:#fff1dc;color:#8a4b00}
+button.danger{background:#fde8e6;color:#a3261b}
+button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+input[type=search],input[type=text],input[type=password]{width:100%;padding:11px 12px;border:1px solid #cfd6e2;border-radius:9px;font:inherit}
+#liste{margin-top:12px;display:flex;flex-direction:column;gap:5px;max-height:50vh;overflow:auto}
+.item{background:#f6f8fb;color:#27334b;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;font-weight:500}
+.item.active{background:#e5edff;outline:1px solid #9eb7ee}.item small{color:#71809a}
+.item.exclu{opacity:.6;background:#fff6e8}
+.status{font-size:.88rem;color:#68758b;min-height:22px;margin-top:10px}
+.dossier{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0;padding:10px;background:#f6f8fb;border-radius:10px}
+.dossier b{font-size:.9rem}.chemin{font-size:.72rem;color:#71809a;word-break:break-all;margin-top:3px;line-height:1.35}
+.dossier button{padding:8px 10px;font-size:.85rem;white-space:nowrap}
+.dossier.ok button{background:#e3f5ea;color:#18804b}
+.option{display:flex;gap:8px;align-items:center;font-size:.85rem;color:#53647e;margin:12px 0 0}
+.editor{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:24px;align-items:start}
+.preview{background:#f4f6fa;border-radius:12px;min-height:280px;display:grid;place-items:center;padding:16px}
+.preview img{max-width:100%;max-height:340px;object-fit:contain;image-rendering:pixelated}
+.placeholder{color:#8792a5;text-align:center}
+.field{margin-bottom:18px}.field label{display:block;font-weight:650;margin-bottom:8px}
+.description{white-space:pre-wrap;line-height:1.55;color:#46536a;background:#f8f9fc;border-radius:10px;padding:14px;min-height:100px}
+.meta{font-size:.86rem;color:#78849a;margin-top:12px;line-height:1.6;white-space:pre-line}
+.empty{padding:35px;text-align:center;color:#71809a}
+.banniere{background:#fff1dc;color:#8a4b00;border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:.9rem}
+#saveState{font-size:.9rem;margin-top:10px;color:#53647e}
+#saveState.ok{color:#18804b}#saveState.error{color:#b42318}
+.actionsFiche{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+#login{position:fixed;inset:0;background:#202b45;display:grid;place-items:center;z-index:10;padding:18px}
+#login[hidden]{display:none}
+.loginBox{background:white;border-radius:14px;padding:28px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:14px}
+.loginBox h2{margin:0}.loginBox p{margin:0;color:#68758b;font-size:.9rem}
+#loginError{color:#b42318;font-size:.88rem;min-height:20px}
+@media(max-width:760px){main{grid-template-columns:1fr}.sidebar{min-height:auto}#liste{max-height:230px}.editor{grid-template-columns:1fr}.content{padding:16px}}
+</style>
+</head>
+<body class="verrouille">
+
+<div id="login">
+  <form class="loginBox" id="loginForm">
+    <h2>Accès protégé</h2>
+    <p>Saisis le mot de passe pour utiliser l’éditeur.</p>
+    <input id="mdp" type="password" placeholder="Mot de passe" autocomplete="current-password" autofocus>
+    <div id="loginError"></div>
+    <button type="submit">Se connecter</button>
+  </form>
+</div>
+
+<header><h1>Éditeur de noms Yo-kai</h1><p>Renomme les personnages (français et anglais) sans toucher aux autres données JSON. Les modifications sont enregistrées automatiquement.</p></header>
+<main>
+<aside class="panel sidebar">
+  <strong>Dossiers</strong>
+  <div class="dossier" id="blocJson">
+    <div><b>JSON</b><div class="chemin" id="cheminJson"></div></div>
+    <button id="jsonFolder">Connecter</button>
+  </div>
+  <div class="dossier" id="blocImages">
+    <div><b>Images</b><div class="chemin" id="cheminImages"></div></div>
+    <button id="imageFolder">Connecter</button>
+  </div>
+  <input id="search" type="search" placeholder="Rechercher un Yo-kai…">
+  <label class="option"><input type="checkbox" id="voirExclus"> Afficher les Yo-kai marqués « image incorrecte »</label>
+  <div id="liste"><div class="empty">Connecte le dossier contenant tes fichiers JSON.</div></div>
+  <div class="status" id="folderStatus">Aucun dossier sélectionné.</div>
+</aside>
+<section class="panel content">
+  <div id="welcome" class="empty">Connecte le dossier JSON, puis sélectionne un personnage dans la liste.</div>
+  <div id="fiche" hidden>
+    <div id="banniere" class="banniere" hidden>⚠️ Ce Yo-kai est marqué : l’image ne correspond pas à la description.</div>
+    <div class="editor">
+      <div>
+        <div class="preview" id="preview"><div class="placeholder">Image introuvable ou dossier d’images non connecté.</div></div>
+        <div class="meta" id="identifiant"></div>
+      </div>
+      <div>
+        <div class="field">
+          <label for="nom">Nom français</label>
+          <input id="nom" type="text" autocomplete="off" placeholder="Nom du personnage en français">
+        </div>
+        <div class="field">
+          <label for="nomAnglais">Nom anglais</label>
+          <input id="nomAnglais" type="text" autocomplete="off" placeholder="Nom du personnage en anglais">
+        </div>
+        <div class="field">
+          <label>Description</label>
+          <div class="description" id="description"></div>
+        </div>
+        <div id="saveState">Aucune modification en attente.</div>
+        <div class="actionsFiche">
+          <button id="btnGoogle" class="secondary" type="button">🔎 Rechercher sur Google</button>
+          <button id="btnImage" class="warning" type="button">⚠️ L’image ne correspond pas</button>
+          <button id="btnDouble" class="danger" type="button">📑 Yo-kai en double</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<script>
+/* ============================================================
+   CONFIGURATION (modifiable ici)
+   ============================================================
+   Les chemins sont écrits en dur ci-dessous. Un navigateur ne pouvant pas
+   ouvrir un chemin disque tout seul, ils servent de référence : la page
+   vérifie que le dossier choisi porte bien le bon nom, puis le mémorise
+   pour les prochaines ouvertures.
+
+   MOT DE PASSE : il n'est pas écrit en clair, seul son hash (SHA-256 salé)
+   est stocké. Pour le changer : ouvre la console du navigateur (F12), tape
+       await hashMotDePasse('nouveau mot de passe')
+   et colle le résultat dans HASH_MDP ci-dessous.
+   ============================================================ */
+const CONFIG = {
+  CHEMIN_JSON:   'D:\\MES PROJET\\PROJET\\API\\yo-kai-API\\data\\yokai_save_data\\bien mais non traduit encore',
+  CHEMIN_IMAGES: 'D:\\MES PROJET\\PROJET\\API\\yo-kai-API\\img\\yo-kai_img\\image_yww_3',
+  DOSSIER_DOUBLE: 'double',          // créé à l'intérieur du dossier JSON
+  CLE_IMAGE_INCORRECTE: 'image_incorrecte',
+  CLE_NOM_ANGLAIS: 'nom_anglais',
+  SEL: 'yokai-editeur-v1:',
+  HASH_MDP: 'bdd3bbc30287785ab648c0a936ba33b20010dde5d358d6fe86f7fb6c095179fb'
+};
+
+const $ = id => document.getElementById(id);
+const nomDossier = chemin => chemin.split(/[\\/]/).filter(Boolean).pop();
+let jsonDir = null, imageDir = null, personnages = [], selection = null;
+let timer = null, enAttente = null, fileQueue = Promise.resolve();
+
+/* ---------- Mot de passe ---------- */
+async function hashMotDePasse(mdp) {
+  const octets = new TextEncoder().encode(CONFIG.SEL + mdp);
+  const buf = await crypto.subtle.digest('SHA-256', octets);
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const saisi = $('mdp').value;
+  if (!window.crypto || !crypto.subtle) {
+    $('loginError').textContent = "Page non sécurisée : ouvre-la en fichier local ou en HTTPS.";
+    return;
+  }
+  if (await hashMotDePasse(saisi) === CONFIG.HASH_MDP) {
+    $('login').hidden = true;
+    document.body.classList.remove('verrouille');
+    $('mdp').value = '';
+    await restaurerDossiers();      // le clic de connexion sert de geste utilisateur
+  } else {
+    $('loginError').textContent = 'Mot de passe incorrect.';
+    $('mdp').value = '';
+    await new Promise(r => setTimeout(r, 700));
+  }
+});
+
+/* ---------- Mémorisation des dossiers (IndexedDB) ---------- */
+function ouvrirBase() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('yokai-editeur', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('dossiers');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function memoireLire(cle) {
+  try {
+    const db = await ouvrirBase();
+    return await new Promise((res, rej) => {
+      const q = db.transaction('dossiers').objectStore('dossiers').get(cle);
+      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+    });
+  } catch { return undefined; }
+}
+async function memoireEcrire(cle, valeur) {
+  try {
+    const db = await ouvrirBase();
+    await new Promise((res, rej) => {
+      const t = db.transaction('dossiers', 'readwrite');
+      t.objectStore('dossiers').put(valeur, cle);
+      t.oncomplete = res; t.onerror = () => rej(t.error);
+    });
+  } catch { /* mémorisation facultative */ }
+}
+
+/* ---------- Dossiers ---------- */
+const modeDe = type => type === 'json' ? 'readwrite' : 'read';
+
+async function restaurerDossier(type) {
+  const h = await memoireLire(type);
+  if (!h) return false;
+  const mode = modeDe(type);
+  try {
+    let p = await h.queryPermission({mode});
+    if (p !== 'granted') p = await h.requestPermission({mode});
+    if (p !== 'granted') return false;
+  } catch { return false; }
+  await appliquerDossier(type, h);
+  return true;
+}
+
+async function restaurerDossiers() {
+  await restaurerDossier('json');
+  await restaurerDossier('image');
+}
+
+async function choisirDossier(type) {
+  if (!('showDirectoryPicker' in window)) {
+    alert("Cette fonction nécessite un navigateur compatible, comme Chrome ou Edge récent.");
+    return;
+  }
+  if (await restaurerDossier(type)) return;   // dossier déjà mémorisé
+  const attendu = nomDossier(type === 'json' ? CONFIG.CHEMIN_JSON : CONFIG.CHEMIN_IMAGES);
+  try {
+    const handle = await window.showDirectoryPicker({
+      id: type === 'json' ? 'yokai-json' : 'yokai-images',
+      mode: modeDe(type),
+      startIn: 'documents'
+    });
+    if (handle.name !== attendu &&
+        !confirm(`Le dossier choisi s'appelle « ${handle.name} » alors que « ${attendu} » est attendu.\nContinuer quand même ?`)) return;
+    await memoireEcrire(type, handle);
+    await appliquerDossier(type, handle);
+  } catch (e) {
+    if (e.name !== 'AbortError') alert("Impossible d'ouvrir le dossier : " + e.message);
+  }
+}
+
+async function appliquerDossier(type, handle) {
+  if (type === 'json') {
+    jsonDir = handle;
+    $('blocJson').classList.add('ok'); $('jsonFolder').textContent = '✓ Connecté';
+    await chargerJson();
+  } else {
+    imageDir = handle;
+    $('blocImages').classList.add('ok'); $('imageFolder').textContent = '✓ Connecté';
+    afficherImage();
+  }
+}
+
+/* ---------- Chargement et liste ---------- */
+const estExclu = p => p.donnees[CONFIG.CLE_IMAGE_INCORRECTE] === true;
+
+async function chargerJson() {
+  personnages = [];
+  for await (const [nomFichier, handle] of jsonDir.entries()) {
+    if (handle.kind !== 'file' || !nomFichier.toLowerCase().endsWith('.json')) continue;
+    try {
+      const fichier = await handle.getFile();
+      const donnees = JSON.parse(await fichier.text());
+      if (donnees && typeof donnees === 'object' && !Array.isArray(donnees)) {
+        personnages.push({nomFichier, handle, donnees});
+      }
+    } catch (e) {
+      console.warn('JSON ignoré : ' + nomFichier, e);
+    }
+  }
+  personnages.sort((a,b) => (a.donnees.Nom || a.nomFichier).localeCompare(b.donnees.Nom || b.nomFichier,'fr'));
+  majCompteur();
+  afficherListe();
+  const premier = visibles()[0];
+  if (premier) await selectionner(premier);
+  else {
+    selection = null;
+    $('liste').innerHTML = '<div class="empty">Aucun fichier JSON à traiter dans ce dossier.</div>';
+    $('fiche').hidden = true; $('welcome').hidden = false;
+  }
+}
+
+function majCompteur() {
+  const masques = personnages.filter(estExclu).length;
+  $('folderStatus').textContent = personnages.length + ' fichier(s) JSON chargé(s)' +
+    (masques ? ' dont ' + masques + ' marqué(s) « image incorrecte »' : '') + ' — ' + jsonDir.name;
+}
+
+function visibles() {
+  const recherche = $('search').value.trim().toLocaleLowerCase('fr');
+  const voirExclus = $('voirExclus').checked;
+  return personnages.filter(p => {
+    if (estExclu(p) && !voirExclus) return false;
+    const texte = [p.donnees.Nom, p.donnees[CONFIG.CLE_NOM_ANGLAIS], p.nomFichier].filter(Boolean).join(' ').toLocaleLowerCase('fr');
+    return texte.includes(recherche);
+  });
+}
+
+function afficherListe() {
+  const defilement = $('liste').scrollTop;
+  const filtres = visibles();
+  $('liste').innerHTML = '';
+  for (const p of filtres) {
+    const b = document.createElement('button');
+    b.className = 'item' + (selection === p ? ' active' : '') + (estExclu(p) ? ' exclu' : '');
+    const nom = document.createElement('span'); nom.textContent = (estExclu(p) ? '⚠️ ' : '') + (p.donnees.Nom || '(Sans nom)');
+    const fichier = document.createElement('small'); fichier.textContent = p.nomFichier;
+    b.append(nom, fichier); b.onclick = () => selectionner(p); $('liste').append(b);
+  }
+  if (!filtres.length) $('liste').innerHTML = '<div class="empty">Aucun résultat.</div>';
+  $('liste').scrollTop = defilement;
+}
+
+async function selectionner(p) {
+  await enregistrerEnAttente();     // ne perd aucune modification en cours
+  selection = p;
+  $('welcome').hidden = true; $('fiche').hidden = false;
+  $('nom').value = p.donnees.Nom ?? '';
+  $('nomAnglais').value = p.donnees[CONFIG.CLE_NOM_ANGLAIS] ?? '';
+  $('description').textContent = p.donnees.Description ?? p.donnees.Description_yww ?? 'Aucune description disponible.';
+  $('identifiant').textContent = 'Fichier : ' + p.nomFichier + '\nID YWW : ' + (p.donnees.id_yww ?? 'non renseigné');
+  majBoutonImage();
+  statut('Aucune modification en attente.', '');
+  afficherListe(); afficherImage();
+}
+
+function majBoutonImage() {
+  const exclu = selection && estExclu(selection);
+  $('banniere').hidden = !exclu;
+  $('btnImage').textContent = exclu ? '↩️ Annuler « image incorrecte »' : '⚠️ L’image ne correspond pas';
+}
+
+function statut(texte, classe) {
+  $('saveState').className = classe; $('saveState').textContent = texte;
+}
+
+async function afficherImage() {
+  const zone = $('preview'); zone.replaceChildren();
+  if (!selection) return;
+  if (!imageDir) {
+    const t = document.createElement('div'); t.className='placeholder'; t.textContent='Connecte le dossier image_yww_3 pour afficher les portraits.'; zone.append(t); return;
+  }
+  const id = selection.donnees.id_yww;
+  if (id === undefined || id === null || id === '') {
+    const t = document.createElement('div'); t.className='placeholder'; t.textContent='Ce fichier ne contient pas id_yww.'; zone.append(t); return;
+  }
+  const cible = selection;
+  const nomImage = `y (${id}).png`;
+  try {
+    const h = await imageDir.getFileHandle(nomImage);
+    const url = URL.createObjectURL(await h.getFile());
+    if (cible !== selection) { URL.revokeObjectURL(url); return; }
+    const img = document.createElement('img'); img.alt = 'Portrait de ' + (selection.donnees.Nom || 'Yo-kai'); img.src = url;
+    img.onload = () => URL.revokeObjectURL(url);
+    zone.replaceChildren(img);
+  } catch {
+    if (cible !== selection) return;
+    const t = document.createElement('div'); t.className='placeholder'; t.textContent='Image non trouvée : ' + nomImage; zone.replaceChildren(t);
+  }
+}
+
+/* ---------- Enregistrement ---------- */
+function ecrireJson(p) {
+  const tache = fileQueue.then(async () => {
+    const writable = await p.handle.createWritable();
+    await writable.write(JSON.stringify(p.donnees, null, 2) + '\n');
+    await writable.close();
+  });
+  fileQueue = tache.catch(() => {});
+  return tache;
+}
+
+function modifierChamp(cle, valeur) {
+  if (!selection) return;
+  selection.donnees[cle] = valeur;
+  enAttente = selection;
+  statut('Modification en attente…', '');
+  clearTimeout(timer);
+  timer = setTimeout(enregistrerEnAttente, 450);
+}
+
+async function enregistrerEnAttente() {
+  clearTimeout(timer); timer = null;
+  const p = enAttente;
+  if (!p) return;
+  enAttente = null;
+  try {
+    await ecrireJson(p);
+    if (selection === p) statut('✓ Enregistré automatiquement dans ' + p.nomFichier, 'ok');
+    afficherListe();
+  } catch (e) {
+    if (selection === p) statut('Erreur d’enregistrement : ' + e.message, 'error');
+  }
+}
+
+/* ---------- Actions ---------- */
+function ficheSuivante(p) {
+  const liste = visibles(), i = liste.indexOf(p);
+  return liste[i + 1] || liste[i - 1] || null;
+}
+
+async function passerALaSuivante(p) {
+  const suivante = ficheSuivante(p);
+  if (suivante) { await selectionner(suivante); }
+  else {
+    selection = null;
+    $('fiche').hidden = true; $('welcome').hidden = false;
+    $('welcome').textContent = 'Plus aucun Yo-kai à afficher.';
+    afficherListe();
+  }
+}
+
+async function basculerImageIncorrecte() {
+  const p = selection;
+  if (!p) return;
+  await enregistrerEnAttente();
+  const nouvelleValeur = !estExclu(p);
+  p.donnees[CONFIG.CLE_IMAGE_INCORRECTE] = nouvelleValeur;
+  try {
+    await ecrireJson(p);
+  } catch (e) {
+    p.donnees[CONFIG.CLE_IMAGE_INCORRECTE] = !nouvelleValeur;
+    statut('Erreur d’enregistrement : ' + e.message, 'error');
+    return;
+  }
+  majCompteur();
+  if (nouvelleValeur && !$('voirExclus').checked) await passerALaSuivante(p);
+  else { majBoutonImage(); afficherListe(); statut('✓ Enregistré dans ' + p.nomFichier, 'ok'); }
+}
+
+function rechercherGoogle() {
+  if (!selection) return;
+  const d = selection.donnees;
+  const nom = (d.Nom || d[CONFIG.CLE_NOM_ANGLAIS] || '').trim();
+  const requete = 'Yo-kai Watch ' + (nom || selection.nomFichier.replace(/\.json$/i, ''));
+  // Pas de paramètre « udm » : on reste sur l'onglet « Tous » (résumé IA disponible).
+  window.open('https://www.google.com/search?hl=fr&q=' + encodeURIComponent(requete), '_blank', 'noopener');
+}
+
+async function existeDansDossier(dossier, nom) {
+  try { await dossier.getFileHandle(nom); return true; } catch { return false; }
+}
+
+async function marquerDouble() {
+  const p = selection;
+  if (!p) return;
+  if (!confirm(`Déplacer « ${p.donnees.Nom || p.nomFichier} » dans le dossier « ${CONFIG.DOSSIER_DOUBLE} » ?`)) return;
+  await enregistrerEnAttente();
+  try {
+    const dest = await jsonDir.getDirectoryHandle(CONFIG.DOSSIER_DOUBLE, {create: true});
+    let nomCible = p.nomFichier, n = 1;
+    while (await existeDansDossier(dest, nomCible)) nomCible = p.nomFichier.replace(/\.json$/i, '') + '_' + (++n) + '.json';
+    const nouveau = await dest.getFileHandle(nomCible, {create: true});
+    const writable = await nouveau.createWritable();
+    await writable.write(JSON.stringify(p.donnees, null, 2) + '\n');
+    await writable.close();
+    await jsonDir.removeEntry(p.nomFichier);
+  } catch (e) {
+    statut('Erreur lors du déplacement : ' + e.message, 'error');
+    return;
+  }
+  const suivante = ficheSuivante(p);
+  personnages = personnages.filter(x => x !== p);
+  majCompteur();
+  if (suivante) await selectionner(suivante);
+  else {
+    selection = null;
+    $('fiche').hidden = true; $('welcome').hidden = false;
+    $('welcome').textContent = 'Plus aucun Yo-kai à afficher.';
+    afficherListe();
+  }
+}
+
+/* ---------- Évènements ---------- */
+$('jsonFolder').onclick = () => choisirDossier('json');
+$('imageFolder').onclick = () => choisirDossier('image');
+$('nom').addEventListener('input', e => modifierChamp('Nom', e.target.value));
+$('nomAnglais').addEventListener('input', e => modifierChamp(CONFIG.CLE_NOM_ANGLAIS, e.target.value));
+$('search').addEventListener('input', afficherListe);
+$('voirExclus').addEventListener('change', afficherListe);
+$('btnGoogle').onclick = rechercherGoogle;
+$('btnImage').onclick = basculerImageIncorrecte;
+$('btnDouble').onclick = marquerDouble;
+window.addEventListener('beforeunload', () => { if (enAttente) enregistrerEnAttente(); });
+</script>
+</body>
+</html>
